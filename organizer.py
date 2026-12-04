@@ -3,6 +3,7 @@
 import hashlib
 import os
 import shutil
+from datetime import datetime
 
 CATEGORIES = {
     "Images": {".jpg", ".jpeg", ".png", ".gif", ".webp"},
@@ -107,6 +108,24 @@ def load_mapping(path):
         category: {ext.lower() for ext in extensions}
         for category, extensions in raw.items()
     }
+
+
+def find_old_files(directory, days=30, now=None):
+    """Return regular files at least days old, oldest first."""
+    if days < 1:
+        raise ValueError("days must be at least 1")
+    now = now or datetime.now()
+    cutoff = days * 86400
+    files = []
+    for name in os.listdir(directory):
+        path = os.path.join(directory, name)
+        if not os.path.isfile(path):
+            continue
+        seconds = (now - datetime.fromtimestamp(os.path.getmtime(path))).total_seconds()
+        if seconds >= cutoff:
+            files.append({"name": name, "age_days": round(seconds / 86400, 1)})
+    files.sort(key=lambda item: (-item["age_days"], item["name"]))
+    return files
 
 
 def category_summary(directory):
