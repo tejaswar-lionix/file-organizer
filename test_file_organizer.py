@@ -223,5 +223,60 @@ class CategorySummaryTests(unittest.TestCase):
         self.assertEqual(summary["Documents"], {"files": 1, "bytes": 5})
 
 
+class FindOldFilesTests(unittest.TestCase):
+    def test_returns_only_old_files_oldest_first(self):
+        import datetime
+
+        from organizer import find_old_files
+
+        now = datetime.datetime(2026, 7, 1, 12, 0, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            ages = {"b.txt": 40, "a.txt": 40, "old.txt": 31.5, "edge.txt": 30}
+            ages["new.txt"] = 5
+            for name, age in ages.items():
+                path = os.path.join(directory, name)
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write("data")
+                stamp = (now - datetime.timedelta(days=age)).timestamp()
+                os.utime(path, (stamp, stamp))
+            result = find_old_files(directory, days=30, now=now)
+        self.assertEqual(
+            result,
+            [
+                {"name": "a.txt", "age_days": 40.0},
+                {"name": "b.txt", "age_days": 40.0},
+                {"name": "old.txt", "age_days": 31.5},
+                {"name": "edge.txt", "age_days": 30.0},
+            ],
+        )
+
+    def test_rejects_days_below_one(self):
+        from organizer import find_old_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                find_old_files(directory, days=0)
+            with self.assertRaises(ValueError):
+                find_old_files(directory, days=-3)
+
+    def test_ignores_subdirectories(self):
+        import datetime
+
+        from organizer import find_old_files
+
+        now = datetime.datetime(2026, 7, 1, 12, 0, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            folder = os.path.join(directory, "folder")
+            os.makedirs(folder)
+            path = os.path.join(directory, "file.txt")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("data")
+            stamp = (now - datetime.timedelta(days=60)).timestamp()
+            os.utime(path, (stamp, stamp))
+            os.utime(folder, (stamp, stamp))
+            result = find_old_files(directory, now=now)
+        self.assertEqual(result, [{"name": "file.txt", "age_days": 60.0}])
+
+
 if __name__ == "__main__":
     unittest.main()

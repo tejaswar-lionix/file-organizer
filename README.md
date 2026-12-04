@@ -21,6 +21,7 @@ python3 -c "from organizer import *; print(total_size('.'))"
 - Find identical files with find_duplicates(directory)
 - Rank biggest files with largest_files(directory, limit=10)
 - Sum top-level file sizes with total_size(directory)
+- Find aged files with find_old_files(directory, days=30, now=None)
 
 ## Tests
 
